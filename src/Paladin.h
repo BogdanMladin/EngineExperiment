@@ -65,17 +65,34 @@ typedef struct game_input
     real32 dTForFrame;
 } game_input;
 
-typedef struct game_memory{
-    
+typedef struct game_memory
+{
+
     uint64 permanentStorageSize;
     void *permanentStorage;
 
     bool32 isInitialized;
-    
+
 } game_memory;
 
-typedef struct game_state{
-    real32 playerX;
-    real32 playerY;
-    
-}game_state;
+typedef struct tile
+{
+    uint32 field;
+} tile;
+
+typedef struct position
+{
+    uint32 tileX;
+    uint32 tileY;
+
+    real32 tileRelX;
+    real32 tileRelY;
+
+} position;
+
+
+typedef struct game_state
+{
+    position playerPos;
+    real32 playerSpeedMpS;
+} game_state;

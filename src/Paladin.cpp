@@ -5,7 +5,6 @@
 Longer for the file.
 */
 
-
 #include "Paladin.h"
 
 #define ArrayCount(array) (sizeof(array) / sizeof(array[1]))
@@ -86,6 +85,28 @@ internal void DrawRectangle(offscreen_buffer *buffer,
         row += buffer->stride;
     }
 }
+inline int32 truncateReal32ToInt32(real32 real)
+{
+    int32 result = (int32)real;
+    return result;
+}
+
+inline position ReCanonicalizePos(position pos, real32 tileDimensionM)
+{
+    position result;
+
+    real32 divide = pos.tileRelX / tileDimensionM;
+    int32 wholePart = truncateReal32ToInt32(divide);
+    pos.tileX += wholePart;
+    pos.tileRelX -= wholePart;
+
+    divide = pos.tileRelY / tileDimensionM;
+    wholePart = truncateReal32ToInt32(divide);
+    pos.tileY += wholePart;
+    pos.tileRelY -= wholePart;
+
+    return result;
+}
 
 internal void RenderWeirdGradient(offscreen_buffer *buffer, int64 count, bool32 enable)
 {
@@ -111,39 +132,83 @@ internal void UpdateAndRender(offscreen_buffer *buffer,
 {
     assert(gameMemory->permanentStorageSize >= sizeof(game_state));
     game_state *state = (game_state *)gameMemory->permanentStorage;
+
+    int32 tileDimInPx = 30;
+    real32 tileDimInM = 1.0f;
+
     if (!gameMemory->isInitialized)
     {
-        state->playerX = 10;
-        state->playerY = 10;
+        state->playerPos.tileX = 0; // chunk 0, tile 0
+        state->playerPos.tileX = 0; // chunk 0, tile 0
+        state->playerPos.tileRelX = 0;
+        state->playerPos.tileRelY = 0;
+        state->playerSpeedMpS = 0.5f;
 
         gameMemory->isInitialized = true;
     }
 
-    real32 playerToMove = input->dTForFrame * 60;
+    position playerPos = state->playerPos;
+
+    real32 playerToMoveM = input->dTForFrame * state->playerSpeedMpS;
     if (input->up.endedDown)
     {
-        state->playerY -= playerToMove;
+        playerPos.tileRelX -= playerToMoveM;
     }
     if (input->down.endedDown)
     {
-        state->playerY += playerToMove;
+        playerPos.tileRelY += playerToMoveM;
     }
     if (input->left.endedDown)
     {
-        state->playerX -= playerToMove;
+        playerPos.tileRelX -= playerToMoveM;
     }
     if (input->right.endedDown)
     {
-        state->playerX += playerToMove;
+        playerPos.tileRelY += playerToMoveM;
     }
+    state->playerPos = ReCanonicalizePos(playerPos, tileDimInM);
 
     RenderWeirdGradient(buffer, frameCount, (true));
-    DrawRectangle(buffer,
-                  state->playerX,
-                  state->playerY,
-                  state->playerX + 20,
-                  state->playerY + 20,
-                  1,
-                  1,
-                  1);
+
+    tile tileChunk[9][17] = {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+                             {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+                             {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+                             {0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+                             {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+                             {0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+                             {0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+                             {0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+                             {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
+
+    for (int y = 0; y < 9; y++)
+    {
+        for (int x = 0; x < 17; x++)
+        {
+            real32 color = 0.5f;
+            if (tileChunk[y][x].field == 1)
+            {
+                color = 1.0f;
+            }
+            DrawRectangle(buffer,
+                          x * tileDimInPx,
+                          y * tileDimInPx,
+                          (x + 1) * tileDimInPx,
+                          (y + 1) * tileDimInPx,
+                          color,
+                          color,
+                          color);
+        }
+    }
+
+    DrawRectangle(buffer, -50.0f, -50.0f, 50.0f, 50.0f, 1, 1, 1);
+
+    DrawRectangle(
+        buffer,
+        (((real32)(state->playerPos.tileX)) * tileDimInM + state->playerPos.tileRelX) * tileDimInPx - 50,
+        (((real32)(state->playerPos.tileY)) * tileDimInM + state->playerPos.tileRelY) * tileDimInPx - 50,
+        (((real32)(state->playerPos.tileX)) * tileDimInM + state->playerPos.tileRelX) * tileDimInPx + 50,
+        (((real32)(state->playerPos.tileY)) * tileDimInM + state->playerPos.tileRelY) * tileDimInPx + 50,
+        0,
+        1,
+        1);
 }
