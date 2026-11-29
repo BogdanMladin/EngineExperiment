@@ -6,6 +6,7 @@ Longer for the file.
 */
 
 #include <cassert>
+#include <cstddef>
 #include <math.h>
 #include <stdint.h>
 
@@ -33,6 +34,8 @@ typedef double real64;
 #define Megabytes(Value) (Kilobytes(Value) * 1024LL)
 #define Gigabytes(Value) (Megabytes(Value) * 1024LL)
 #define Terabytes(Value) (Gigabytes(Value) * 1024LL)
+
+#define ArrayCount(array) (sizeof(array) / sizeof(array[1]))
 
 typedef struct offscreen_buffer
 {
@@ -65,11 +68,20 @@ typedef struct game_input
     real32 dTForFrame;
 } game_input;
 
+typedef struct memory_arena
+{
+    uint8 *base;
+    size_t size;
+    size_t used;
+} memory_arena;
+
 typedef struct game_memory
 {
 
     uint64 permanentStorageSize;
     void *permanentStorage;
+
+    memory_arena arena;
 
     bool32 isInitialized;
 
@@ -80,19 +92,51 @@ typedef struct tile
     uint32 field;
 } tile;
 
-typedef struct position
+typedef struct tile_chunk_position
 {
+    uint32 chunkX;
+    uint32 chunkY;
+
     uint32 tileX;
     uint32 tileY;
+} tile_chunk_position;
 
-    real32 tileRelX;
-    real32 tileRelY;
+typedef struct world_position
+{
+    uint32 absTileX;
+    uint32 absTileY;
 
-} position;
+    real32 relTileX;
+    real32 relTileY;
 
+} world_position;
+
+typedef struct chunk
+{
+    tile *tiles;
+} chunk;
+
+typedef struct tile_map
+{
+    uint32 chunkShift;
+    uint32 chunkMask;
+    uint32 chunkDim;
+
+    int32 tileDimInPx;
+    real32 tileDimInM;
+    real32 pxPerMeter;
+
+    int32 chunkCountX;
+    int32 chunkCountY;
+
+    chunk *chunks;
+} tile_map;
 
 typedef struct game_state
 {
-    position playerPos;
+    world_position playerPos;
     real32 playerSpeedMpS;
+
+    tile_map tileMap;
+    memory_arena arena;
 } game_state;

@@ -257,7 +257,6 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
                     {
                         globalRunning = false;
                     }
-
                 }
             }
             default:
@@ -266,6 +265,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
             }
         }
 
+#if 0
         {
             OutputDebugString("=====\n");
             for (int i = 0; i < 4; i++)
@@ -280,6 +280,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
             }
             OutputDebugString("=====\n");
         }
+#endif
 
         offscreen_buffer offscreenBuffer = {};
         offscreenBuffer.width = globalBackBuffer.width;
@@ -316,7 +317,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
         LARGE_INTEGER totalEndTime;
         QueryPerformanceCounter(&totalEndTime);
 
-        // #if 0
+#if 0
         {
             char textBuffer[255];
             real32 msToSleep = (secondsPerFrame - secondsElapsed) * 1000.0f;
@@ -332,6 +333,6 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
                       totalFrameMs);
             OutputDebugString(textBuffer);
         }
-        // #endif
+#endif
     }
 };
