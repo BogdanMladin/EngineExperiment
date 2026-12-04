@@ -260,13 +260,13 @@ internal inline void ReCanonicalizeCoord(uint32 *absCoord,
                                          real32 *tileRelativeCoord,
                                          tile_map *tileMap)
 {
-    int32 wholeTilesTraveled = FloorReal32ToInt32(*tileRelativeCoord / tileMap->tileDimInM);
+    int32 wholeTilesTraveled = RoundReal32ToInt32(*tileRelativeCoord / tileMap->tileDimInM);
 
     *absCoord += wholeTilesTraveled;
     *tileRelativeCoord -= wholeTilesTraveled * tileMap->tileDimInM;
 
-    Assert(*tileRelativeCoord >= 0);
-    Assert(*tileRelativeCoord <= tileMap->tileDimInM);
+    Assert(*tileRelativeCoord >= -0.5f * tileMap->tileDimInM);
+    Assert(*tileRelativeCoord <= 0.5f * tileMap->tileDimInM);
 }
 
 inline world_position ReCanonicalizePos(world_position pos, tile_map *tileMap)
@@ -439,25 +439,27 @@ internal void UpdateAndRender(offscreen_buffer *buffer,
                     shadeOfGrey = 0.0f;
                 }
 
-                real32 minX = (real32)(buffer->width / 2.0f) +
+                real32 centerX = (real32)(buffer->width / 2.0f) +
                               (int32)(absTileX - cameraPos.absTileX) * pxPerMeter -
                               cameraPos.relTileX * pxPerMeter;
-                real32 minY = (real32)(buffer->height / 2.0f) -
+                real32 centerY = (real32)(buffer->height / 2.0f) -
                               (int32)(absTileY - cameraPos.absTileY) * pxPerMeter +
                               cameraPos.relTileY * pxPerMeter;
+                real32 minX = centerX - 0.5f*tileDimInPx;
+                real32 minY = centerY - 0.5f*tileDimInPx;
 
                 // real32 minX = (column * tileMap->tileDimInPx) -
                 //               cameraPos.relTileX * tileMap->pxPerMeter;
                 // real32 minY = buffer->height - (row * tileMap->tileDimInPx -
                 //                                 cameraPos.relTileY * tileMap->pxPerMeter);
                 real32 maxX = minX + tileDimInPx;
-                real32 maxY = minY - tileDimInPx;
+                real32 maxY = minY + tileDimInPx;
 
                 DrawRectangle(buffer,
                               minX,
-                              maxY,
-                              maxX,
                               minY,
+                              maxX,
+                              maxY,
                               shadeOfGrey,
                               shadeOfGrey,
                               shadeOfGrey);
@@ -477,12 +479,12 @@ internal void UpdateAndRender(offscreen_buffer *buffer,
                           (((cameraPos.absTileY - playerPos->absTileY) * tileMap->tileDimInM +
                             cameraPos.relTileY - playerPos->relTileY) -
                            playerHeightM / 2.0f) *
-                            pxPerMeter);
+                              pxPerMeter);
 
     // real32 playerMinX = (buffer->width / 2.0f) - (playerWidthM / 2.0f) * tileMap->pxPerMeter;
     // real32 playerMinY = buffer->height / 2.0f + (playerHeightM / 2.0f) * tileMap->pxPerMeter;
     real32 playerMaxX = playerMinX + playerWidthM * pxPerMeter;
-    real32 playerMaxY = playerMinY - playerHeightM *pxPerMeter;
+    real32 playerMaxY = playerMinY - playerHeightM * pxPerMeter;
 
     DrawRectangle(buffer, playerMinX, playerMaxY, playerMaxX, playerMinY, 0, 1, 1);
 }
