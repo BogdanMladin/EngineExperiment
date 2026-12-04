@@ -122,9 +122,7 @@ typedef struct tile_map
     uint32 chunkMask;
     uint32 chunkDim;
 
-    int32 tileDimInPx;
     real32 tileDimInM;
-    real32 pxPerMeter;
 
     int32 chunkCountX;
     int32 chunkCountY;

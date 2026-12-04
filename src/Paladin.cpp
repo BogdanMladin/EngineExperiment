@@ -187,25 +187,30 @@ internal inline chunk *GetChunk(tile_map *tileMap, uint32 chunkX, uint32 chunkY)
     chunk *result = tileMap->chunks + chunkY * tileMap->chunkCountX + chunkX;
     return result;
 }
-internal inline tile *GetTileFromChunk(chunk *chunk, uint32 tilesPerChunkSide, uint32 tileX, uint32 tileY){
-    tile *result =  chunk->tiles + tileY * tilesPerChunkSide +tileX;
+internal inline tile *GetTileFromChunk(chunk *chunk,
+                                       uint32 tilesPerChunkSide,
+                                       uint32 tileX,
+                                       uint32 tileY)
+{
+    tile *result = chunk->tiles + tileY * tilesPerChunkSide + tileX;
     return result;
 }
 
 internal void SetTile(
     memory_arena *arena, tile_map *tileMap, uint32 absTileX, uint32 absTileY, tile tileToSet)
 {
-    tile_chunk_position playerTileChunk = GetChunkPositionFor(tileMap, absTileX, absTileY);
-    assert(playerTileChunk.chunkX < tileMap->chunkCountX);
-    assert(playerTileChunk.chunkY < tileMap->chunkCountY);
+    tile_chunk_position tileChunkPos = GetChunkPositionFor(tileMap, absTileX, absTileY);
+    assert(tileChunkPos.chunkX < tileMap->chunkCountX);
+    assert(tileChunkPos.chunkY < tileMap->chunkCountY);
 
-    chunk *targetChunk = GetChunk(tileMap, playerTileChunk.chunkX, playerTileChunk.chunkY);
+    chunk *targetChunk = GetChunk(tileMap, tileChunkPos.chunkX, tileChunkPos.chunkY);
     if (targetChunk->tiles == 0)
     {
         targetChunk->tiles = PushArray(arena, tileMap->chunkDim * tileMap->chunkDim, tile);
     }
 
-    tile *targetTile = GetTileFromChunk(targetChunk , tileMap->chunkDim , playerTileChunk.tileX, playerTileChunk.tileY);
+    tile *targetTile =
+        GetTileFromChunk(targetChunk, tileMap->chunkDim, tileChunkPos.tileX, tileChunkPos.tileY);
     targetTile->field = tileToSet.field;
 }
 
@@ -261,7 +266,7 @@ internal inline void ReCanonicalizeCoord(uint32 *absCoord,
     *tileRelativeCoord -= wholeTilesTraveled * tileMap->tileDimInM;
 
     Assert(*tileRelativeCoord >= 0);
-    Assert(*tileRelativeCoord <= tileMap->tileDimInPx);
+    Assert(*tileRelativeCoord <= tileMap->tileDimInM);
 }
 
 inline world_position ReCanonicalizePos(world_position pos, tile_map *tileMap)
@@ -288,8 +293,8 @@ internal void UpdateAndRender(offscreen_buffer *buffer,
     {
         state->playerPos.absTileX = 2; // chunk 0, tile 0
         state->playerPos.absTileY = 2; // chunk 0, tile 0
-        state->playerPos.relTileX = 0.5f;
-        state->playerPos.relTileY = 0.5f;
+        state->playerPos.relTileX = 0.0f;
+        state->playerPos.relTileY = 0.0f;
         state->playerSpeedMpS = 2.0f;
 
         InitializeArena(&state->arena,
@@ -304,9 +309,7 @@ internal void UpdateAndRender(offscreen_buffer *buffer,
         // NOTE: So the chunks are 2^chunkShift by 2^chunkShift tiles
         tileMap->chunkDim = 256;
 
-        tileMap->tileDimInPx = 19;
         tileMap->tileDimInM = 1.0f;
-        tileMap->pxPerMeter = (real32)((real32)tileMap->tileDimInPx / tileMap->tileDimInM);
 
         tileMap->chunks =
             PushArray(&state->arena, tileMap->chunkCountX * tileMap->chunkCountY, chunk);
@@ -328,22 +331,16 @@ internal void UpdateAndRender(offscreen_buffer *buffer,
         {
             for (int tileX = 0; tileX < 17; tileX++)
             {
-                uint32 chunkX = tileX / tileMap->tileDimInPx;
-                uint32 chunkY = tileY / tileMap->tileDimInPx;
-                uint32 canonTileX = tileX - chunkX * tileMap->tileDimInPx;
-                uint32 canonTileY = tileY - chunkY * tileMap->tileDimInPx;
 
                 fullTile.field = tileChunk[tileY][tileX].field;
-                SetTile(&state->arena,
-                        tileMap,
-                        PackChunkAndTile(chunkX, canonTileX),
-                        PackChunkAndTile(chunkY, canonTileY),
-                        fullTile);
+                SetTile(&state->arena, tileMap, tileX, tileY, fullTile);
             }
         }
 
         gameMemory->isInitialized = true;
     }
+    real32 tileDimInPx = 60.0f;
+    real32 pxPerMeter = tileDimInPx / tileMap->tileDimInM;
 
     real32 playerWidthM = tileMap->tileDimInM * 0.66f;
     real32 playerHeightM = tileMap->tileDimInM;
@@ -410,9 +407,11 @@ internal void UpdateAndRender(offscreen_buffer *buffer,
     world_position *playerPos = &state->playerPos;
     world_position cameraPos = *playerPos;
 
-    int32 tileCountPerScreenWidth = (buffer->width / tileMap->pxPerMeter) / tileMap->tileDimInM + 1;
+    int32 tileCountPerScreenWidth =
+        ((real32)buffer->width / pxPerMeter) / tileMap->tileDimInM +
+        1; // investigate these calcs, they shouldn't change as much as they do
     int32 tileCountPerScreenHeight =
-        (buffer->height / tileMap->pxPerMeter) / tileMap->tileDimInM + 1;
+        ((real32)buffer->height / pxPerMeter) / tileMap->tileDimInM + 1;
 
     world_position bottomLeftTile = cameraPos;
     bottomLeftTile.absTileX -= tileCountPerScreenWidth / 2;
@@ -440,12 +439,19 @@ internal void UpdateAndRender(offscreen_buffer *buffer,
                     shadeOfGrey = 0.0f;
                 }
 
-                real32 minX =
-                    column * tileMap->tileDimInPx - cameraPos.relTileX * tileMap->pxPerMeter;
-                real32 minY = buffer->height - (row * tileMap->tileDimInPx -
-                                                cameraPos.relTileY * tileMap->pxPerMeter);
-                real32 maxX = minX + tileMap->tileDimInPx;
-                real32 maxY = minY - tileMap->tileDimInPx;
+                real32 minX = (real32)(buffer->width / 2.0f) +
+                              (int32)(absTileX - cameraPos.absTileX) * pxPerMeter -
+                              cameraPos.relTileX * pxPerMeter;
+                real32 minY = (real32)(buffer->height / 2.0f) -
+                              (int32)(absTileY - cameraPos.absTileY) * pxPerMeter +
+                              cameraPos.relTileY * pxPerMeter;
+
+                // real32 minX = (column * tileMap->tileDimInPx) -
+                //               cameraPos.relTileX * tileMap->pxPerMeter;
+                // real32 minY = buffer->height - (row * tileMap->tileDimInPx -
+                //                                 cameraPos.relTileY * tileMap->pxPerMeter);
+                real32 maxX = minX + tileDimInPx;
+                real32 maxY = minY - tileDimInPx;
 
                 DrawRectangle(buffer,
                               minX,
@@ -465,83 +471,18 @@ internal void UpdateAndRender(offscreen_buffer *buffer,
                         (((cameraPos.absTileX - playerPos->absTileX) * tileMap->tileDimInM +
                           cameraPos.relTileX - playerPos->relTileX) -
                          playerWidthM / 2.0f) *
-                            tileMap->pxPerMeter;
+                            pxPerMeter;
     real32 playerMinY =
         buffer->height - ((buffer->height / 2.0f) +
                           (((cameraPos.absTileY - playerPos->absTileY) * tileMap->tileDimInM +
                             cameraPos.relTileY - playerPos->relTileY) -
                            playerHeightM / 2.0f) *
-                              tileMap->pxPerMeter);
+                            pxPerMeter);
 
     // real32 playerMinX = (buffer->width / 2.0f) - (playerWidthM / 2.0f) * tileMap->pxPerMeter;
     // real32 playerMinY = buffer->height / 2.0f + (playerHeightM / 2.0f) * tileMap->pxPerMeter;
-    real32 playerMaxX = playerMinX + playerWidthM * tileMap->pxPerMeter;
-    real32 playerMaxY = playerMinY - playerHeightM * tileMap->pxPerMeter;
+    real32 playerMaxX = playerMinX + playerWidthM * pxPerMeter;
+    real32 playerMaxY = playerMinY - playerHeightM *pxPerMeter;
 
     DrawRectangle(buffer, playerMinX, playerMaxY, playerMaxX, playerMinY, 0, 1, 1);
-    // tile_chunk_position playerTileChunk =
-    //     GetChunkPositionFor(tileMap, state->playerPos.absTileX, state->playerPos.absTileY);
-
-    // int32 pxPerChunk = (int32)((real32)tileMap->chunkDim * (real32)tileMap->tileDimInM *
-    //                            (real32)tileMap->pxPerMeter);
-    // int32 pxPerTile = (int32)((real32)tileMap->tileDimInM * (real32)tileMap->pxPerMeter);
-
-    // int32 playerPixelX = playerTileChunk.chunkX * pxPerChunk + playerTileChunk.tileX * pxPerTile
-    // +
-    //                      playerPos->relTileX * tileMap->pxPerMeter;
-
-    // int32 playerPixelY = playerTileChunk.chunkY * pxPerChunk + playerTileChunk.tileY * pxPerTile
-    // +
-    //                      playerPos->relTileY * tileMap->pxPerMeter;
-
-    // int32 cameraX = playerPixelX - buffer->width / 2;
-    // int32 cameraY = playerPixelY - buffer->height / 2;
-
-    // // {
-    // //     int32 offsetX = -cameraX;
-    // //     int32 offsetY = -cameraY;
-
-    // //     for (int y = 0; y < tileMap->chunkCountX; y++)
-    // //     {
-    // //         offsetX = -cameraX;
-    // //         for (int x = 0; x < tileMap->chunkCountY; x++)
-    // //         {
-    // //             RenderChunk(buffer, state, tileMap->tileDimInPx, x, y, offsetX, offsetY);
-    // //             offsetX += tileMap->tileDimInPx * tileMap->chunkDim;
-    // //         }
-    // //         offsetY += tileMap->tileDimInPx * tileMap->chunkDim;
-    // //     }
-    // // }
-
-    // int32 offsetX = -cameraX;
-    // int32 offsetY = -cameraY;
-
-    // DrawRectangle(
-    //     buffer,
-    //     (real32)offsetX +
-    //         ((((real32)(playerTileChunk.tileX + playerTileChunk.chunkX * tileMap->chunkDim)) *
-    //               tileMap->tileDimInM +
-    //           state->playerPos.relTileX) *
-    //              tileMap->tileDimInPx -
-    //          playerWidth / 2.0f * tileMap->pxPerMeter),
-    //     (real32)offsetY +
-    //         ((((real32)(playerTileChunk.tileY + playerTileChunk.chunkY * tileMap->chunkDim)) *
-    //               tileMap->tileDimInM +
-    //           state->playerPos.relTileY) *
-    //              tileMap->tileDimInPx -
-    //          playerHeight * tileMap->pxPerMeter),
-    //     (real32)offsetX +
-    //         ((((real32)(playerTileChunk.tileX + playerTileChunk.chunkX * tileMap->chunkDim)) *
-    //               tileMap->tileDimInM +
-    //           state->playerPos.relTileX) *
-    //              tileMap->tileDimInPx +
-    //          playerWidth / 2.0f * tileMap->pxPerMeter),
-    //     (real32)offsetY +
-    //         ((((real32)(playerTileChunk.tileY + playerTileChunk.chunkY * tileMap->chunkDim)) *
-    //               tileMap->tileDimInM +
-    //           state->playerPos.relTileY) *
-    //          tileMap->tileDimInPx),
-    //     0,
-    //     1,
-    //     1);
 }
