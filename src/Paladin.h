@@ -138,3 +138,9 @@ typedef struct game_state
     tile_map tileMap;
     memory_arena arena;
 } game_state;
+
+typedef struct read_file_result{
+    void *bytes;
+    uint64 fileSize;
+
+} read_file_result;

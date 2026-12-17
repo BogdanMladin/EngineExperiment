@@ -9,8 +9,9 @@ Longer for the file.
 //  and why it crashes if I hold it grabbed for too long
 
 // clang-format off
-#include <stdio.h>
 #include <windows.h>
+#include <fileapi.h>
+#include <handleapi.h>
 #include <synchapi.h>
 #include <profileapi.h>
 #include <timeapi.h>
@@ -40,6 +41,102 @@ typedef struct win32_offscreeen_buffer
 
 } win32_offscreeen_buffer;
 global_variable win32_offscreeen_buffer globalBackBuffer;
+
+internal inline uint32 SafeTruncateUint64(uint64 value)
+{
+    assert(value <= 0xFFFFFFFF);
+    uint32 result = (uint32)value;
+    return result;
+}
+
+internal void DEBUGPlatformFreeFileMemory(void *bytes)
+{
+    if (bytes)
+    {
+        VirtualFree(bytes, 0, MEM_RELEASE);
+    }
+}
+
+internal read_file_result DEBUGWin32ReadEntireFile(char *fileName)
+{
+    read_file_result result = {};
+
+    HANDLE fileHandle =
+        CreateFile(fileName, GENERIC_READ, 0, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    if (fileHandle != INVALID_HANDLE_VALUE)
+    {
+        LARGE_INTEGER fileSize;
+        if (GetFileSizeEx(fileHandle, &fileSize))
+        {
+            uint32 fileSize32 = SafeTruncateUint64(fileSize.QuadPart);
+            void *alloc = VirtualAlloc(0, fileSize32, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+            if (alloc)
+            {
+                DWORD bytesRead;
+                if (ReadFile(fileHandle, alloc, fileSize32, &bytesRead, 0))
+                {
+                    if (bytesRead == fileSize32)
+                    {
+                        result.bytes = alloc;
+                        result.fileSize = fileSize32;
+                    }
+                    else
+                    {
+                        // TODO: log
+                    }
+                }
+                else
+                {
+                    DEBUGPlatformFreeFileMemory(alloc);
+                }
+            }
+            else
+            {
+                // TODO: log
+            }
+        }
+        else
+        {
+            // TODO: log
+        }
+
+        CloseHandle(fileHandle);
+    }
+    else
+    {
+        // TODO: log
+    }
+    return result;
+}
+
+internal bool32 DEBUGWin32WriteEntireFile(char *fileName, uint32 fileSize, void *memory)
+{
+    bool32 result = false;
+
+    HANDLE fileHandle =
+        CreateFile(fileName, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (fileHandle != INVALID_HANDLE_VALUE)
+    {
+        DWORD bytesWritten;
+        if (WriteFile(fileHandle, memory, fileSize, &bytesWritten, 0))
+        {
+            if (bytesWritten == fileSize)
+            {
+                result = true;
+            }
+            else
+            {
+                // TODO: log
+            }
+        }
+        CloseHandle(fileHandle);
+    }
+    else
+    {
+        // TODO: log
+    }
+    return result;
+}
 
 internal void Win32ColorWholebuffer(win32_offscreeen_buffer *buffer,
                                     int32 red,
@@ -161,7 +258,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
 {
 
     // Initialize BackBuffer
-    Win32ResizeDIBSection(&globalBackBuffer, 1000, 600);
+    Win32ResizeDIBSection(&globalBackBuffer, 960, 540);
 
     WNDCLASSA windowClass = {};
     windowClass.style = CS_HREDRAW | CS_VREDRAW;
