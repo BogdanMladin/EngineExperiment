@@ -1,12 +1,12 @@
 /**
-@file Paladin.cpp
+@file
 @brief brief for the file.
 
 Longer for the file.
 */
 // clang-format off
 #include <windows.h> //for OutputDebugString
-#include "Paladin.h"
+#include "paladin.h"
 #include "paladin_platform.h"
 #include <cassert>
 #include <cstddef>

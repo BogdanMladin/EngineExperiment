@@ -1,5 +1,5 @@
 /**
- @file Win32_Paladin.cpp
+ @file
  @brief Platform layer for Windows, I'll add the lowest supported version
  once I figure it out.
 
@@ -29,7 +29,7 @@
 #include <cassert>
 // clang-format on
 
-#include "Paladin.cpp"
+#include "paladin.cpp"
 #include "paladin_platform.h"
 
 global_variable int32 globalRunning;

@@ -1,4 +1,4 @@
 cd build
-Win32_Paladin.exe
+win32_paladin.exe
 cd ..
 
