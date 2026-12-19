@@ -7,6 +7,7 @@ Longer for the file.
 // clang-format off
 #include <windows.h> //for OutputDebugString
 #include "Paladin.h"
+#include "paladin_platform.h"
 #include <cassert>
 #include <cstddef>
 #include <debugapi.h>
@@ -339,7 +340,15 @@ internal void UpdateAndRender(offscreen_buffer *buffer,
 
         gameMemory->isInitialized = true;
     }
-    real32 tileDimInPx = 60.0f;
+
+    char *fileName = "test.txt";
+    read_file_result readFileResult = {};
+    readFileResult = gameMemory->DEBUGWin32ReadEntireFile(fileName);
+
+    char *file2Name = "output.txt";
+    bool32 written = gameMemory->DEBUGWin32WriteEntireFile(file2Name, readFileResult.fileSize, readFileResult.bytes);
+
+                         real32 tileDimInPx = 60.0f;
     real32 pxPerMeter = tileDimInPx / tileMap->tileDimInM;
 
     real32 playerWidthM = tileMap->tileDimInM * 0.66f;
@@ -440,13 +449,13 @@ internal void UpdateAndRender(offscreen_buffer *buffer,
                 }
 
                 real32 centerX = (real32)(buffer->width / 2.0f) +
-                              (int32)(absTileX - cameraPos.absTileX) * pxPerMeter -
-                              cameraPos.relTileX * pxPerMeter;
+                                 (int32)(absTileX - cameraPos.absTileX) * pxPerMeter -
+                                 cameraPos.relTileX * pxPerMeter;
                 real32 centerY = (real32)(buffer->height / 2.0f) -
-                              (int32)(absTileY - cameraPos.absTileY) * pxPerMeter +
-                              cameraPos.relTileY * pxPerMeter;
-                real32 minX = centerX - 0.5f*tileDimInPx;
-                real32 minY = centerY - 0.5f*tileDimInPx;
+                                 (int32)(absTileY - cameraPos.absTileY) * pxPerMeter +
+                                 cameraPos.relTileY * pxPerMeter;
+                real32 minX = centerX - 0.5f * tileDimInPx;
+                real32 minY = centerY - 0.5f * tileDimInPx;
 
                 // real32 minX = (column * tileMap->tileDimInPx) -
                 //               cameraPos.relTileX * tileMap->pxPerMeter;

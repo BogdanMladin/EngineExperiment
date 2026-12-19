@@ -1,91 +1,16 @@
+#if !defined(PALADIN_H)
 /**
-@file Paladin.h
+@file
 @brief brief for the file.
 
 Longer for the file.
 */
 
+#include "paladin_platform.h"
+
 #include <cassert>
 #include <cstddef>
 #include <math.h>
-#include <stdint.h>
-
-#define internal static
-#define local_persist static
-#define global_variable static
-
-#define Pi32 3.14159265359f
-
-typedef int8_t int8;
-typedef int16_t int16;
-typedef int32_t int32;
-typedef int64_t int64;
-typedef int32 bool32;
-
-typedef uint8_t uint8;
-typedef uint16_t uint16;
-typedef uint32_t uint32;
-typedef uint64_t uint64;
-
-typedef float real32;
-typedef double real64;
-
-#define Kilobytes(Value) ((Value) * 1024LL)
-#define Megabytes(Value) (Kilobytes(Value) * 1024LL)
-#define Gigabytes(Value) (Megabytes(Value) * 1024LL)
-#define Terabytes(Value) (Gigabytes(Value) * 1024LL)
-
-#define ArrayCount(array) (sizeof(array) / sizeof(array[1]))
-
-typedef struct offscreen_buffer
-{
-    void *memory;
-    int32 width;
-    int32 height;
-    int32 bytesPerPixel;
-    int32 stride;
-} offscreen_buffer;
-
-typedef struct game_button_state
-{
-    int32 halfTransitionCount;
-    bool32 endedDown;
-} game_button_state;
-
-typedef struct game_input
-{
-    union {
-        game_button_state buttons[4];
-        struct
-        {
-            game_button_state up;
-            game_button_state down;
-            game_button_state left;
-            game_button_state right;
-        };
-    };
-
-    real32 dTForFrame;
-} game_input;
-
-typedef struct memory_arena
-{
-    uint8 *base;
-    size_t size;
-    size_t used;
-} memory_arena;
-
-typedef struct game_memory
-{
-
-    uint64 permanentStorageSize;
-    void *permanentStorage;
-
-    memory_arena arena;
-
-    bool32 isInitialized;
-
-} game_memory;
 
 typedef struct tile
 {
@@ -130,6 +55,27 @@ typedef struct tile_map
     chunk *chunks;
 } tile_map;
 
+typedef struct memory_arena
+{
+    uint8 *base;
+    size_t size;
+    size_t used;
+} memory_arena;
+
+typedef struct game_memory
+{
+    uint64 permanentStorageSize;
+    void *permanentStorage;
+
+    memory_arena arena;
+
+    debug_win32_read_entire_file *DEBUGWin32ReadEntireFile;
+    debug_win32_write_entire_file *DEBUGWin32WriteEntireFile;
+    debug_win32_free_file_memory *DEBUGPlatformFreeFileMemory;
+
+    bool32 isInitialized;
+} game_memory;
+
 typedef struct game_state
 {
     world_position playerPos;
@@ -139,8 +85,5 @@ typedef struct game_state
     memory_arena arena;
 } game_state;
 
-typedef struct read_file_result{
-    void *bytes;
-    uint64 fileSize;
-
-} read_file_result;
+#define PALADIN_H
+#endif

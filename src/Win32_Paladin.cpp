@@ -1,9 +1,11 @@
 /**
-@file Win32_Paladin.cpp
-@brief brief for the file.
+ @file Win32_Paladin.cpp
+ @brief Platform layer for Windows, I'll add the lowest supported version
+ once I figure it out.
 
-Longer for the file.
-*/
+ This file and its specific header are meant to hold all of the platform
+ specific code for the game. 
+ */
 
 // TODO: Figure out why it stops working when I grab the window
 //  and why it crashes if I hold it grabbed for too long
@@ -28,6 +30,7 @@ Longer for the file.
 // clang-format on
 
 #include "Paladin.cpp"
+#include "paladin_platform.h"
 
 global_variable int32 globalRunning;
 
@@ -49,7 +52,7 @@ internal inline uint32 SafeTruncateUint64(uint64 value)
     return result;
 }
 
-internal void DEBUGPlatformFreeFileMemory(void *bytes)
+DEBUG_WIN32_FREE_FILE_MEMORY(DEBUGPlatformFreeFileMemory)
 {
     if (bytes)
     {
@@ -57,7 +60,7 @@ internal void DEBUGPlatformFreeFileMemory(void *bytes)
     }
 }
 
-internal read_file_result DEBUGWin32ReadEntireFile(char *fileName)
+DEBUG_WIN32_READ_ENTIRE_FILE(DEBUGWin32ReadEntireFile)
 {
     read_file_result result = {};
 
@@ -109,7 +112,7 @@ internal read_file_result DEBUGWin32ReadEntireFile(char *fileName)
     return result;
 }
 
-internal bool32 DEBUGWin32WriteEntireFile(char *fileName, uint32 fileSize, void *memory)
+DEBUG_WIN32_WRITE_ENTIRE_FILE(DEBUGWin32WriteEntireFile)
 {
     bool32 result = false;
 
@@ -257,7 +260,7 @@ LRESULT CALLBACK WindowProcedure(HWND windowHandle, UINT message, WPARAM wParam,
 int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShowCmd)
 {
 
-    // Initialize BackBuffer
+    /// Initialize BackBuffer
     Win32ResizeDIBSection(&globalBackBuffer, 960, 540);
 
     WNDCLASSA windowClass = {};
@@ -298,6 +301,9 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
     gameMemory.permanentStorageSize = Megabytes(100);
     gameMemory.permanentStorage =
         VirtualAlloc(0, gameMemory.permanentStorageSize, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    gameMemory.DEBUGWin32ReadEntireFile = &DEBUGWin32ReadEntireFile;
+    gameMemory.DEBUGWin32WriteEntireFile = &DEBUGWin32WriteEntireFile;
+    gameMemory.DEBUGPlatformFreeFileMemory = &DEBUGPlatformFreeFileMemory;
 
     int32 targetFPS = 60;
     int64 frameCount = 0;
